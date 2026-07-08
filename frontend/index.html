@@ -97,7 +97,7 @@
   <div id="historyContent"><div class="empty">Cargando historial...</div></div>
 </div>
 
-<!-- Oracle Panel (solo visible si la wallet es el oraculo) -->
+<!-- Oracle Panel -->
 <div class="panel oracle-panel" id="panel-oracle" style="display:none">
   <h3>🔮 Panel del Oraculo</h3>
   <div class="form-group">
@@ -174,7 +174,6 @@ async function connectWallet() {
     renderWallet();
     await refreshAll();
 
-    // Eventos de cambio de cuenta/red
     window.ethereum.on('accountsChanged', (accs) => { account = accs[0]; renderWallet(); refreshAll(); });
     window.ethereum.on('chainChanged', () => location.reload());
   } catch(e) {
