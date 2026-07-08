@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EnergyShare — Energía Solar P2P</title>
+<style>
+  :root {
+    --bg: #0f172a; --card: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8;
+    --green: #4ade80; --red: #f87171; --yellow: #fbbf24;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'Segoe UI',system-ui,sans-serif; min-height:100vh; }
+  .container { max-width:900px; margin:0 auto; padding:2rem 1rem; }
+  header { display:flex; justify-content:space-between; align-items:center; padding-bottom:1.5rem; border-bottom:1px solid var(--border); margin-bottom:2rem; }
+  header h1 { font-size:1.5rem; color:var(--accent); }
+  header h1 span { color:var(--yellow); }
+  .btn { padding:0.6rem 1.2rem; border:none; border-radius:8px; cursor:pointer; font-weight:600; font-size:0.875rem; transition:opacity 0.2s; }
+  .btn:hover { opacity:0.85; }
+  .btn-primary { background:var(--accent); color:#0f172a; }
+  .btn-green { background:var(--green); color:#0f172a; }
+  .btn-red { background:var(--red); color:#0f172a; }
+  .btn-ghost { background:transparent; border:1px solid var(--border); color:var(--text); }
+  .btn-sm { padding:0.35rem 0.8rem; font-size:0.75rem; }
+  .wallet-info { display:flex; align-items:center; gap:0.75rem; }
+  .address { font-family:monospace; font-size:0.8rem; color:var(--muted); }
+  .tabs { display:flex; gap:0.5rem; margin-bottom:1.5rem; }
+  .tab { padding:0.5rem 1.25rem; border-radius:8px 8px 0 0; cursor:pointer; border:1px solid transparent; background:transparent; color:var(--muted); font-size:0.875rem; }
+  .tab.active { background:var(--card); border-color:var(--border); border-bottom-color:var(--card); color:var(--text); }
+  .panel { background:var(--card); border:1px solid var(--border); border-radius:0 8px 8px 8px; padding:1.25rem; }
+  .form-group { margin-bottom:1rem; }
+  .form-group label { display:block; margin-bottom:0.4rem; color:var(--muted); font-size:0.8rem; }
+  .form-group input { width:100%; padding:0.6rem; border-radius:6px; border:1px solid var(--border); background:#0f172a; color:var(--text); font-size:0.9rem; }
+  table { width:100%; border-collapse:collapse; font-size:0.875rem; }
+  th, td { padding:0.75rem 0.5rem; text-align:left; border-bottom:1px solid var(--border); }
+  th { color:var(--muted); font-size:0.75rem; text-transform:uppercase; }
+  .status { display:inline-block; padding:0.2rem 0.6rem; border-radius:12px; font-size:0.7rem; font-weight:600; }
+  .status-active { background:#4ade8022; color:var(--green); }
+  .status-done { background:#38bdf822; color:var(--accent); }
+  .status-expired { background:#f8717122; color:var(--red); }
+  .balance { background:linear-gradient(135deg,#1e293b,#0f172a); border:1px solid var(--border); border-radius:8px; padding:1rem; margin-bottom:1.5rem; }
+  .balance .amount { font-size:1.5rem; font-weight:700; color:var(--accent); }
+  .notice { background:#fbbf2422; border:1px solid #fbbf2455; border-radius:8px; padding:1rem; margin-bottom:1.5rem; font-size:0.8rem; color:var(--yellow); }
+  .empty { text-align:center; padding:2rem; color:var(--muted); }
+  .oracle-panel { margin-top:2rem; padding-top:1.5rem; border-top:2px dashed var(--border); }
+  .oracle-panel h3 { color:var(--yellow); margin-bottom:0.75rem; font-size:0.9rem; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- Header -->
+<header>
+  <h1>☀️ Energy<span>Share</span></h1>
+  <div class="wallet-info" id="walletInfo">
+    <button class="btn btn-primary" id="connectBtn" onclick="connectWallet()">🔌 Conectar MetaMask</button>
+  </div>
+</header>
+
+<!-- Balance -->
+<div class="balance" id="balancePanel" style="display:none">
+  <div style="font-size:0.75rem;color:var(--muted);margin-bottom:0.25rem;">TU BALANCE DE ENERGIA SOLAR</div>
+  <div class="amount" id="tokenBalance">0 kWhT</div>
+  <div style="font-size:0.7rem;color:var(--muted);margin-top:0.25rem;" id="ethBalance"></div>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('market')">🏪 Mercado</button>
+  <button class="tab" onclick="switchTab('publish')">📤 Publicar</button>
+  <button class="tab" onclick="switchTab('history')">📋 Historial</button>
+</div>
+
+<!-- Market Panel -->
+<div class="panel" id="panel-market">
+  <div id="marketContent"><div class="empty">Cargando ofertas...</div></div>
+</div>
+
+<!-- Publish Panel -->
+<div class="panel" id="panel-publish" style="display:none">
+  <h3 style="margin-bottom:1rem;">Publicar nueva oferta de energía</h3>
+  <div class="form-group">
+    <label>Cantidad de energía (kWh)</label>
+    <input type="number" id="pubKWh" placeholder="Ej: 50" min="1" step="1">
+  </div>
+  <div class="form-group">
+    <label>Precio por kWh (ETH)</label>
+    <input type="text" id="pubPrice" placeholder="Ej: 0.0001" value="0.0001">
+  </div>
+  <button class="btn btn-green" onclick="publishOffer()">📤 Publicar oferta</button>
+  <div id="publishMsg" style="margin-top:0.75rem;font-size:0.8rem;"></div>
+</div>
+
+<!-- History Panel -->
+<div class="panel" id="panel-history" style="display:none">
+  <div id="historyContent"><div class="empty">Cargando historial...</div></div>
+</div>
+
+<!-- Oracle Panel (solo visible si la wallet es el oraculo) -->
+<div class="panel oracle-panel" id="panel-oracle" style="display:none">
+  <h3>🔮 Panel del Oraculo</h3>
+  <div class="form-group">
+    <label>ID de Oferta a confirmar</label>
+    <input type="number" id="oracleOfferId" placeholder="Ej: 0" min="0">
+  </div>
+  <button class="btn btn-yellow" style="background:var(--yellow);color:#0f172a;" onclick="confirmDelivery()">✅ Confirmar entrega</button>
+  <div id="oracleMsg" style="margin-top:0.75rem;font-size:0.8rem;"></div>
+</div>
+
+</div><!-- /container -->
+
+<!-- ethers.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+<script>
+// ══════════════════════════════════════════════
+// CONFIG — Cambiar direcciones tras deploy
+// ══════════════════════════════════════════════
+const CONFIG = {
+  tokenAddress:  '0x_TU_TOKEN_ADDRESS',
+  tradeAddress:  '0x_TU_TRADE_ADDRESS',
+  chainId:       11155111,  // Sepolia
+  chainName:     'Sepolia Testnet',
+  rpcUrl:        'https://rpc.sepolia.org'
+};
+
+// ══════════════════════════════════════════════
+// ABIs
+// ══════════════════════════════════════════════
+const TOKEN_ABI = [
+  "function balanceOf(address) view returns (uint256)",
+  "function approve(address spender, uint256 amount) returns (bool)",
+  "function allowance(address owner, address spender) view returns (uint256)",
+  "function decimals() view returns (uint8)",
+  "function symbol() view returns (string)",
+  "function energyTradeContract() view returns (address)"
+];
+
+const TRADE_ABI = [
+  "function publishOffer(uint256 _kWhAmount, uint256 _pricePerKWh) returns (uint256)",
+  "function acceptOffer(uint256 _offerId) payable",
+  "function confirmDelivery(uint256 _offerId)",
+  "function cancelOffer(uint256 _offerId)",
+  "function offers(uint256) view returns (address seller, uint256 kWhAmount, uint256 pricePerKWh, uint256 totalPrice, address buyer, bool active, uint256 createdAt, uint256 expiresAt)",
+  "function offerCount() view returns (uint256)",
+  "function getActiveOffers() view returns (tuple(address seller, uint256 kWhAmount, uint256 pricePerKWh, uint256 totalPrice, address buyer, bool active, uint256 createdAt, uint256 expiresAt)[])",
+  "function getHistory(address) view returns (tuple(address seller, uint256 kWhAmount, uint256 pricePerKWh, uint256 totalPrice, address buyer, bool active, uint256 createdAt, uint256 expiresAt)[])",
+  "function oracle() view returns (address)"
+];
+
+// ══════════════════════════════════════════════
+// Estado global
+// ══════════════════════════════════════════════
+let provider, signer, account, tokenContract, tradeContract;
+let currentTab = 'market';
+
+// ══════════════════════════════════════════════
+// Conexion MetaMask
+// ══════════════════════════════════════════════
+async function connectWallet() {
+  if (!window.ethereum) {
+    alert('MetaMask no detectado. Instala la extension.');
+    return;
+  }
+  try {
+    const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+    account = accounts[0];
+    provider = new ethers.providers.Web3Provider(window.ethereum);
+    signer = provider.getSigner();
+
+    tokenContract = new ethers.Contract(CONFIG.tokenAddress, TOKEN_ABI, signer);
+    tradeContract = new ethers.Contract(CONFIG.tradeAddress, TRADE_ABI, signer);
+
+    renderWallet();
+    await refreshAll();
+
+    // Eventos de cambio de cuenta/red
+    window.ethereum.on('accountsChanged', (accs) => { account = accs[0]; renderWallet(); refreshAll(); });
+    window.ethereum.on('chainChanged', () => location.reload());
+  } catch(e) {
+    console.error(e);
+    alert('Error conectando: ' + e.message);
+  }
+}
+
+function renderWallet() {
+  const short = account.slice(0,6) + '...' + account.slice(-4);
+  document.getElementById('walletInfo').innerHTML = `
+    <span class="address">${short}</span>
+    <button class="btn btn-ghost btn-sm" onclick="switchTab('history')">📋</button>
+  `;
+  document.getElementById('balancePanel').style.display = 'block';
+}
+
+// ══════════════════════════════════════════════
+// Refresh
+// ══════════════════════════════════════════════
+async function refreshAll() {
+  await Promise.all([loadBalance(), loadMarket(), checkOracle()]);
+}
+
+async function loadBalance() {
+  try {
+    const raw = await tokenContract.balanceOf(account);
+    const dec = await tokenContract.decimals();
+    const bal = ethers.utils.formatUnits(raw, dec);
+    document.getElementById('tokenBalance').textContent = Number(bal).toFixed(4) + ' kWhT';
+
+    const ethRaw = await provider.getBalance(account);
+    document.getElementById('ethBalance').textContent =
+      'ETH: ' + Number(ethers.utils.formatEther(ethRaw)).toFixed(4);
+  } catch(e) { console.error('balance:', e); }
+}
+
+async function checkOracle() {
+  try {
+    const oracleAddr = await tradeContract.oracle();
+    if (oracleAddr.toLowerCase() === account.toLowerCase()) {
+      document.getElementById('panel-oracle').style.display = 'block';
+    }
+  } catch(e) {}
+}
+
+// ══════════════════════════════════════════════
+// Market
+// ══════════════════════════════════════════════
+async function loadMarket() {
+  try {
+    const active = await tradeContract.getActiveOffers();
+    if (active.length === 0) {
+      document.getElementById('marketContent').innerHTML = '<div class="empty">No hay ofertas activas en este momento.</div>';
+      return;
+    }
+    let html = `<table>
+      <thead><tr><th>#</th><th>Vendedor</th><th>kWh</th><th>Precio/kWh</th><th>Total</th><th></th></tr></thead><tbody>`;
+    for (let i = 0; i < active.length; i++) {
+      const o = active[i];
+      const seller = o.seller.slice(0,6) + '...' + o.seller.slice(-4);
+      const kwh = ethers.utils.formatUnits(o.kWhAmount, 18);
+      const price = ethers.utils.formatEther(o.pricePerKWh);
+      const total = ethers.utils.formatEther(o.totalPrice);
+      html += `<tr>
+        <td>${i}</td>
+        <td>${seller}</td>
+        <td>${Number(kwh).toFixed(2)}</td>
+        <td>${Number(price).toFixed(6)} ETH</td>
+        <td>${Number(total).toFixed(6)} ETH</td>
+        <td><button class="btn btn-green btn-sm" onclick="buyOffer(${i})">Comprar</button></td>
+      </tr>`;
+    }
+    html += '</tbody></table>';
+    document.getElementById('marketContent').innerHTML = html;
+  } catch(e) {
+    document.getElementById('marketContent').innerHTML = '<div class="empty">Error cargando mercado: ' + e.message + '</div>';
+  }
+}
+
+// ══════════════════════════════════════════════
+// Buy
+// ══════════════════════════════════════════════
+async function buyOffer(offerId) {
+  try {
+    const o = await tradeContract.offers(offerId);
+    const total = o.totalPrice;
+    const tx = await tradeContract.acceptOffer(offerId, { value: total });
+    await tx.wait();
+    alert('Oferta aceptada! Espera confirmacion del oraculo.');
+    await refreshAll();
+  } catch(e) {
+    alert('Error: ' + (e.data?.message || e.message));
+  }
+}
+
+// ══════════════════════════════════════════════
+// Publish
+// ══════════════════════════════════════════════
+async function publishOffer() {
+  const kwh = document.getElementById('pubKWh').value;
+  const priceETH = document.getElementById('pubPrice').value;
+  if (!kwh || !priceETH || Number(kwh) <= 0) {
+    document.getElementById('publishMsg').innerHTML = '<span style="color:var(--red)">Completa todos los campos.</span>';
+    return;
+  }
+  try {
+    document.getElementById('publishMsg').innerHTML = '⏳ Verificando aprobacion del token...';
+
+    const kwhWei = ethers.utils.parseUnits(kwh, 18);
+    const priceWei = ethers.utils.parseEther(priceETH);
+
+    // Verificar si necesita approve
+    const allowance = await tokenContract.allowance(account, CONFIG.tradeAddress);
+    if (allowance.lt(kwhWei)) {
+      document.getElementById('publishMsg').innerHTML = '⏳ Solicitando aprobacion (approve)...';
+      const appTx = await tokenContract.approve(CONFIG.tradeAddress, kwhWei);
+      await appTx.wait();
+    }
+
+    document.getElementById('publishMsg').innerHTML = '⏳ Publicando oferta...';
+    const tx = await tradeContract.publishOffer(kwhWei, priceWei);
+    const receipt = await tx.wait();
+    document.getElementById('publishMsg').innerHTML =
+      '<span style="color:var(--green)">Oferta publicada! TX: ' + receipt.transactionHash.slice(0,20) + '...</span>';
+    document.getElementById('pubKWh').value = '';
+    await refreshAll();
+  } catch(e) {
+    document.getElementById('publishMsg').innerHTML =
+      '<span style="color:var(--red)">Error: ' + (e.data?.message || e.message) + '</span>';
+  }
+}
+
+// ══════════════════════════════════════════════
+// History
+// ══════════════════════════════════════════════
+async function loadHistory() {
+  try {
+    const history = await tradeContract.getHistory(account);
+    if (history.length === 0) {
+      document.getElementById('historyContent').innerHTML = '<div class="empty">No tienes transacciones aun.</div>';
+      return;
+    }
+    let html = `<table>
+      <thead><tr><th>#</th><th>Rol</th><th>kWh</th><th>Precio/kWh</th><th>Total</th><th>Estado</th></tr></thead><tbody>`;
+    for (let i = history.length-1; i >= 0; i--) {
+      const o = history[i];
+      const role = o.seller.toLowerCase() === account.toLowerCase() ? 'Vendedor' : 'Comprador';
+      const kwh = ethers.utils.formatUnits(o.kWhAmount, 18);
+      const price = ethers.utils.formatEther(o.pricePerKWh);
+      const total = ethers.utils.formatEther(o.totalPrice);
+      let status, cls;
+      if (!o.active && o.buyer !== ethers.constants.AddressZero) { status='Liquidada'; cls='status-done'; }
+      else if (o.active && Date.now()/1000 < o.expiresAt) { status='Activa'; cls='status-active'; }
+      else { status='Expirada/Cancelada'; cls='status-expired'; }
+      html += `<tr>
+        <td>${i}</td><td>${role}</td><td>${Number(kwh).toFixed(2)}</td>
+        <td>${Number(price).toFixed(6)} ETH</td><td>${Number(total).toFixed(6)} ETH</td>
+        <td><span class="status ${cls}">${status}</span></td>
+      </tr>`;
+    }
+    html += '</tbody></table>';
+    document.getElementById('historyContent').innerHTML = html;
+  } catch(e) {
+    document.getElementById('historyContent').innerHTML = '<div class="empty">Error: ' + e.message + '</div>';
+  }
+}
+
+// ══════════════════════════════════════════════
+// Oracle
+// ══════════════════════════════════════════════
+async function confirmDelivery() {
+  const offerId = document.getElementById('oracleOfferId').value;
+  if (offerId === '') { alert('Ingresa un ID de oferta.'); return; }
+  try {
+    document.getElementById('oracleMsg').innerHTML = '⏳ Confirmando entrega...';
+    const tx = await tradeContract.confirmDelivery(offerId);
+    await tx.wait();
+    document.getElementById('oracleMsg').innerHTML = '<span style="color:var(--green)">Entrega confirmada. Pago liberado al vendedor.</span>';
+    await refreshAll();
+  } catch(e) {
+    document.getElementById('oracleMsg').innerHTML =
+      '<span style="color:var(--red)">Error: ' + (e.data?.message || e.message) + '</span>';
+  }
+}
+
+// ══════════════════════════════════════════════
+// Tabs
+// ══════════════════════════════════════════════
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('panel-market').style.display = tab==='market'?'block':'none';
+  document.getElementById('panel-publish').style.display = tab==='publish'?'block':'none';
+  document.getElementById('panel-history').style.display = tab==='history'?'block':'none';
+  if (tab==='market') loadMarket();
+  if (tab==='history') loadHistory();
+}
+</script>
+</body>
+</html>
